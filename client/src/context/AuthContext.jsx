@@ -1,5 +1,5 @@
 import { createContext, useState, useEffect, useContext } from "react";
-import { apiFetch } from "../api.js";
+import  { apiFetch } from "../api.js";
 
 const AuthContext = createContext(null);
 
@@ -23,6 +23,7 @@ export function AuthProvider ({children}) {
     // sends credentials or registration values to an authentication endpoint.
     // On success, saves the returned token to and updates the current user.
     async function authenticate( path, values) {
+        console.log("authenticating....");
         const data = await apiFetch(path, {method: "POST", body: values});
         localStorage.setItem('token', data.token);
         setUser(data.user);
@@ -41,7 +42,7 @@ export function AuthProvider ({children}) {
     };
 
     return (
-        <AuthContext.Provider value= {{user, loading, login, register,logout}}>
+        <AuthContext.Provider value= {{user, loading, login, register, logout}}>
             {children}
         </AuthContext.Provider>
     );

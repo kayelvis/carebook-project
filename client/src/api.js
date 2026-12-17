@@ -7,7 +7,7 @@ export async function apiFetch(path, { method = 'GET', body } = {}) {
   if (body) headers['Content-Type'] = 'application/json';
   const token = localStorage.getItem('token');
   if (token) headers.Authorization = `Bearer ${token}`;
-
+console.log(`${BASE_URL}/api${path}`)
   const res = await fetch(`${BASE_URL}/api${path}`, {
     method,
     headers,

@@ -1,51 +1,47 @@
 import mongoose from "mongoose";
 import bcrypt from 'bcryptjs'
 
-const userSchema = new mongoose.Schema(
+const UserSchema = new mongoose.Schema(
     {
         firstName: {type: String, required: true, trim: true, maxlength: 60},
         lastName: {type: String, required: true, trim: true, maxlength: 60},
         name: {type: String, trim: true},
         email: {type: String, required: true, unique: true, lowercase: true, trim: true},
-        phone:{
-            type: String,
+        phone: {type: String,
             trim: true,
             default: "",
-            match:[/^$\^\+?[0-9]{7,20}$/, 'Enter a valid phone number'],
-        },
-
-        dateOfBirth: {type: Date},
-        password: {type: String, required: true, minlength:8, select: false},
+            match: [/^$|^\+?[0-9]{7,20}$/, 'Enter a valid phone number'],
+        },        dateOfBirth: {type: Date},
+        password: {type: String, required: true, minlength: 8, select: false},
         role: {type: String, enum: ['patient', 'doctor', 'admin'], default: 'patient'},
         active: {type: Boolean, default: true},
         resetTokenHash: {type: String, select: false},
         resetTokenExpires: {type: String, select: false},
 
-        
     },
     {timestamps: true},
 )
 
-//Before validation, combine the firstname and the lastname into the separate name field
-userSchema.pre ('validate', function buildFullName(){
-    if (this.firstName || this.lastName) {
-        this.name= `${this.firstName || ""} ${this.lastName || ""}` .trim();
+// Before validation, combine the firstname and the lastname into the separate name field
+UserSchema.pre( 'validate', function buildFullName() {
+      if(this.firstName || this.lastName) {
+        this.name = `${this.firstName || ""} ${this.lastName || ""}`.trim();
+      }
+});
+
+UserSchema.pre('save', async function hashPassword() {
+    if(this.isModified('password')) {
+      const salt = await bcrypt.genSalt(10);
+      this.password = await bcrypt.hash(this.password, salt);
     }
 });
 
-userSchema.pre('save', async function hashPassword() {
-    if (this.isModified('password')) {
-        const salt = await bcrypt.genSalt(10);
-        this.password = await bcrypt.hash(this.password, salt);
-    }
-});
-
-userSchema.methods.comparePassword= function comparePassword(enteredPassword) {
+UserSchema.methods.comparePassword = function comparePassword(enteredPassword) {
     return bcrypt.compare(enteredPassword, this.password);
 };
 
-//return a simplified object representation of the User, excluding sensitive  information
-userSchema.method.toSafeObject = function toSafeObject(){
+//return a simplified object representation of the User, excluding sensitive information
+UserSchema.methods.toSafeObject = function toSafeObject() {
     return {
         id: this._id,
         name: this.name,
@@ -53,9 +49,8 @@ userSchema.method.toSafeObject = function toSafeObject(){
         lastName: this.lastName,
         email: this.email,
         phone: this.phone,
-        dateOfBirth: this.dateOfBirth ? this.dateOfBirth.toISOString().slice(0,10) : null,
-        role: this.role
+        dateOfBirth: this.dateOfBirth ? this.dateOfBirth.toISOString().slice(0, 10) : null,
+        role: this.role,
     };
-};
-
-export default mongoose.model("User", userSchema);
+}; 
+export default mongoose.model("User", UserSchema);

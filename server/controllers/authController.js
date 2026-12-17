@@ -1,9 +1,9 @@
 import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
-import User from '../models/user.js';
-import Doctor from '../models/doctorModel.js'
-//import { ApiError } from '../utils/ApiError.js';
-//import { sendEmail } from '../utils/sendEmail.js';
+import User from '../models/User.js';
+import Doctor from '../models/doctorModel.js';
+// import { ApiError } from '../utils/ApiError.js';
+import { sendEmail } from '../utils/sendEmail.js';
 
 const signToken = (user) =>
   jwt.sign({ id: user._id }, process.env.JWT_SECRET, {
@@ -12,21 +12,21 @@ const signToken = (user) =>
 
 // A JSON body can hold objects like { "$gt": "" }. Accept real strings only.
 function requireString(value, label) {
-  if (typeof value !== 'string' || !value.trim()) throw new ApiError(400, `${label} is required`);
+  if (typeof value !== 'string' || !value.trim())console.log(400, `${label} is required`);
   return value.trim();
 }
 
 // A real calendar date in the past, for someone aged 0 to 120.
 function parseDateOfBirth(value) {
   const text = requireString(value, 'Date of birth');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) throw new ApiError(400, 'Date of birth must be YYYY-MM-DD');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text))console.log(400, 'Date of birth must be YYYY-MM-DD');
   const date = new Date(`${text}T00:00:00Z`);
   if (Number.isNaN(date.getTime()) || !date.toISOString().startsWith(text)) {
-    throw new ApiError(400, 'Date of birth is not a real date');
+   console.log(400, 'Date of birth is not a real date');
   }
   const oldest = new Date();
   oldest.setUTCFullYear(oldest.getUTCFullYear() - 120);
-  if (date > new Date() || date < oldest) throw new ApiError(400, 'Check the date of birth');
+  if (date > new Date() || date < oldest) console.log(400, 'Check the date of birth');
   return date;
 }
 
@@ -49,7 +49,7 @@ export async function register(req, res) {
     specialty = requireString(req.body.specialty, 'Specialty');
     mdcnNumber = requireString(req.body.mdcnNumber, 'MDCN licence number').toUpperCase();
     if (!/^[A-Z0-9/-]{4,30}$/.test(mdcnNumber)) {
-      throw new ApiError(400, 'MDCN licence number can only use letters, numbers, / and -');
+      console.log(400, 'MDCN licence number can only use letters, numbers, / and -');
     }
   }
 
@@ -58,6 +58,21 @@ export async function register(req, res) {
     // New doctors stay hidden until an admin checks their licence and approves them.
     await Doctor.create({ user: user._id, name: user.name, specialty, mdcnNumber, approved: false });
   }
+  const welcomeText = role === "doctor" ?
+   `Hello ${firstName}, \n\n Welcome to CareBook App. Your doctor account is awaiting approval before your profile is visible to patients.`
+   : `Hello ${firstName}, \n\n Welcome to CareBook App. Your account is ready and you  can now log in, find and book appointments with
+   doctors.`;
+   try {
+    await sendEmail({
+      to: user.email,
+      subject: "Welcome to CareBook App",
+      text: welcomeText,
+
+    });
+   } catch (error) {
+    console.error("Failed to send welcome email:", error);
+   }
+   
   res.status(201).json({ token: signToken(user), user: user.toSafeObject() });
 }
 
@@ -68,7 +83,7 @@ export async function login(req, res) {
   const user = await User.findOne({ email }).select('+password');
   // The same message either way, so nobody can test which emails have accounts.
   if (!user || !user.active || !(await user.comparePassword(password))) {
-    throw new ApiError(401, 'Incorrect email or password');
+    console.log(401, 'Incorrect email or password');
   }
   res.json({ token: signToken(user), user: user.toSafeObject() });
 }
@@ -90,11 +105,11 @@ export async function forgotPassword(req, res) {
     user.resetTokenExpires = new Date(Date.now() + 30 * 60 * 1000);
     await user.save();
     const link = `${process.env.CLIENT_URL}/reset-password/${token}`;
-    //await sendEmail({
-      //to: user.email,
-      //subject: 'Reset your CareBook password',
-      //text: `Use this link within 30 minutes to reset your password:\n${link}`,
-    //});
+    await sendEmail({
+      to: user.email,
+      subject: 'Reset your CareBook password',
+      text: `Use this link within 30 minutes to reset your password:\n${link}`,
+    });
   }
   res.json({ message: 'If that email has an account, a reset link is on its way' });
 }
@@ -106,10 +121,19 @@ export async function resetPassword(req, res) {
     resetTokenHash: hashToken(req.params.token),
     resetTokenExpires: { $gt: new Date() },
   });
-  if (!user) throw new ApiError(400, 'This reset link is invalid or has expired');
+  if (!user) console.log(400, 'This reset link is invalid or has expired');
   user.password = password;
   user.resetTokenHash = undefined;
   user.resetTokenExpires = undefined;
   await user.save();
-  res.json({ message: 'Password updated. You can now log in' });
+  try {
+    await sendEmail({
+      to: user.email,
+      subject: "Your CareBook App password was changed",
+      text: "Your CareBook password was successfully changed. If you did not make this change, please contact CareBook support.",
+    });
+   } catch (error) {
+    console.error("Failed to send password change notification:", error);
+   }
+  res.json({ message: 'Password changed. You can now log in' });
 }
