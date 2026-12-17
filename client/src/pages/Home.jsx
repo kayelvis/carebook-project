@@ -2,7 +2,7 @@ import React from 'react'
 import SearchBar from '../components/SearchBar'
 import { doctorsDetails } from '../data/sampleDoctors'
 import { doctorSpecialties } from '../data/specialties'
-import Avater from '../components/Avater'
+import Avater from '../components/Avatar'
 import { TiTick } from "react-icons/ti";
 import { FaSearch } from "react-icons/fa";
 import { SlCalender } from "react-icons/sl";
